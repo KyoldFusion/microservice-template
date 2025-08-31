@@ -1,0 +1,112 @@
+services:
+  traefik:
+    image: traefik:v3.1
+    command:
+      - --api.insecure=true
+      - --providers.docker=true
+      - --entrypoints.web.address=:80
+    ports:
+      - "80:80"
+      - "8081:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - auth-svc
+      - app-svc
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./postgres:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # --- generate initial revisions from models (dev convenience) ---
+  gen-migrations:
+    build: { context: ., dockerfile: ./auth-svc/Dockerfile }  # any image that has alembic installed
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+    depends_on:
+      postgres: { condition: service_healthy }   # optional
+    environment:
+      - AUTH_DATABASE_URL=postgresql+psycopg://auth:auth@postgres:5432/authdb
+      - APP_DATABASE_URL=postgresql+psycopg://apps:apps@postgres:5432/appsdb
+    command: >
+      bash -lc '
+        cd /workspace/auth-svc &&
+        export DATABASE_URL="$AUTH_DATABASE_URL" &&
+        alembic revision --autogenerate -m "init auth schema" || true &&
+        cd /workspace/app-svc &&
+        export DATABASE_URL="$APP_DATABASE_URL" &&
+        alembic revision --autogenerate -m "init app schema" || true
+      '
+
+  # --- Migrations One Time Run Job(These only will be ran upon compose up)
+  migrate-auth:
+    build: { context: ., dockerfile: ./auth-svc/Dockerfile }
+    working_dir: /workspace/auth-svc
+    volumes:
+      - ./:/workspace
+    environment:
+      - DATABASE_URL=postgresql+psycopg://auth:auth@postgres:5432/authdb
+    depends_on:
+      postgres: { condition: service_healthy }
+      gen-migrations: { condition: service_completed_successfully }
+    command: bash -lc "alembic upgrade head"
+
+  migrate-app:
+    build: { context: ., dockerfile: ./app-svc/Dockerfile }
+    working_dir: /workspace/app-svc
+    volumes:
+      - ./:/workspace
+    environment:
+      - DATABASE_URL=postgresql+psycopg://apps:apps@postgres:5432/appsdb
+    depends_on:
+      postgres: { condition: service_healthy }
+      gen-migrations: { condition: service_completed_successfully }
+    command: bash -lc "alembic upgrade head"
+
+  # --- validates that we will have our services online IF migration is successful
+  # The migration creates the database relations
+  auth-svc:
+    build:
+      context: .
+      dockerfile: ./auth-svc/Dockerfile
+    environment:
+      - DATABASE_URL=postgresql+psycopg://auth:auth@postgres:5432/authdb
+      - JWT_SECRET=${JWT_SECRET:-devsecret}
+      - JWT_EXPIRES_MIN=${JWT_EXPIRES_MIN:-60}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.auth-svc.rule=PathPrefix(`/auth`)"
+      - "traefik.http.routers.auth-svc.entrypoints=web"
+      - "traefik.http.services.auth-svc.loadbalancer.server.port=8000"
+    depends_on:
+      migrate-auth: { condition: service_completed_successfully }
+      migrate-app:  { condition: service_completed_successfully }
+
+  app-svc:
+    build:
+      context: .
+      dockerfile: ./app-svc/Dockerfile
+    environment:
+      - DATABASE_URL=postgresql+psycopg://apps:apps@postgres:5432/appsdb
+      - JWT_SECRET=${JWT_SECRET:-devsecret}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.app-svc.rule=PathPrefix(`/app`)"
+      - "traefik.http.routers.app-svc.entrypoints=web"
+      - "traefik.http.services.app-svc.loadbalancer.server.port=8000"
+    depends_on:
+      migrate-auth: { condition: service_completed_successfully }
+      migrate-app:  { condition: service_completed_successfully }
