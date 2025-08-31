@@ -15,5 +15,4 @@ done
 # if still not migrated, show logs and exit
 alembic upgrade head
 
-# start the app
 exec uvicorn app.main:app --host 0.0.0.0 --port 8000
