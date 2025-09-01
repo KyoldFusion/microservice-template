@@ -5,6 +5,7 @@ The goal is to showcase the architecture, structure, and best practices for desi
 
 Each service will have its own database, models, routers, and configurations—but they will work together as part of a distributed system.
 
+This eventually can serve as a starter template for development purposes to remove the setup time for developing apps.
 ---
 
 ## 📌 Features
@@ -19,17 +20,39 @@ Each service will have its own database, models, routers, and configurations—b
 
 ## 🧰 Tech Stack
 
-- Python 3.11+
+### Core Languages & Frameworks
+- **Python 3.11+**
+- **FastAPI** — high-performance API framework
+- **Uvicorn** — ASGI server for running FastAPI apps
 
-- FastAPI (for service APIs)
+### Database & ORM
+- **PostgreSQL** — relational database (per-service DB ownership)
+- **SQLAlchemy** — ORM for defining models and mapping to DB tables
+- **Alembic** — database migrations (schema versioning)
 
-- SQLAlchemy & Alembic (database + migrations)
+### Authentication & Security
+- **PyJWT** — JSON Web Token (JWT) encoding/decoding
+- **Passlib** — password hashing utilities
+- **Python Decouple** — environment variable management (for secrets/configs)
 
-- PostgreSQL (per-service database)
+### Testing
+- **Pytest** — testing framework
+- **HTTPX** — testing HTTP endpoints (FastAPI compatibility)
 
-- JWT (PyJWT) (auth & tokens)
+### Packaging & Dependency Management
+- **pyproject.toml** (PEP 621) — dependency management & packaging
+- **Pydantic** — data validation and serialization for request/response models
 
-- Docker/Kubernetes (container orchestration)
+### Containerization & Deployment
+- **Docker** — containerization of services
+- **Kubernetes** (planned) — orchestration of microservices (WIP)
+- **API Gateway / Reverse Proxy** (Traefik)
+
+### Future Candididate Additions
+- **Celery / Redis** — background tasks & async job queues
+- **Prometheus + Grafana** — monitoring & metrics
+- **GitHub Actions** — CI/CD pipelines
+
 
 # 🚀 Phases of Development
 ## Phase 1: Common Service
