@@ -69,6 +69,15 @@ This eventually can serve as a starter template for development purposes to remo
 - Add security.py for token handling.
 - Configure database connection in config.py with SessionLocal and Base.
 
+### **Phase 3: Application Service (app-svc)**
+- Added `app-svc/` as a working example service that connects to the application endpoints.
+- This service demonstrates how a microservice can:
+  - Consume JWTs issued by `auth-svc`
+  - Verify the user exists before serving a response
+  - Interact with its own database (if required)
+- ⚠️ **Note**: At this stage, the only security in place is JWT verification.  
+  Fine-grained authorization, role-based access, and other security measures will be added in future phases.
+
 ## ⚙️ Project Setup
 
 Clone the repository:
